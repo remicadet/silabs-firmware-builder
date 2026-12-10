@@ -140,6 +140,23 @@ jobs:
             done
           done
 
+      - name: Patch UARTDRV to restart the receive DMA before the callback
+        # OpenThread's EFR32 UART layer receives into two 128-byte DMA buffers (kept
+        # here). ReceiveDmaComplete() runs the completed buffer's callback, then
+        # starts the DMA on the next buffer; meanwhile only the USART's own few bytes
+        # of buffer hold what arrives, and this dongle has no flow control.
+        # patches/uartdrv_rx_dma_first.py swaps the two.
+        run: |
+          patched=0
+          for sdk in /*_sdk_*; do
+            f="$sdk/platform/emdrv/uartdrv/src/uartdrv.c"
+            [ -f "$f" ] || continue
+            python3 patches/uartdrv_rx_dma_first.py "$f"
+            patched=$((patched + 1))
+          done
+          echo "patched $patched SDK(s)"
+          [ "$patched" -ge 1 ]
+
       - name: Build firmware
         id: build-firmware
         run: |
