@@ -11,6 +11,7 @@ OpenThread's does) then finds the DMA already running, as before.
 Usage: python3 uartdrv_rx_dma_first.py <path to uartdrv.c>
 Fails if the original block is not found exactly once.
 """
+
 import sys
 
 OLD = """  CORE_ENTER_ATOMIC();
