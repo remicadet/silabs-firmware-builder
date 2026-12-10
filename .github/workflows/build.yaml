@@ -140,6 +140,33 @@ jobs:
             done
           done
 
+      - name: Patch the OpenThread UART receive buffers to 1024 bytes
+        # OpenThread's EFR32 UART layer receives into two 128-byte DMA buffers. When
+        # one fills, UARTDRV runs the callback before starting the DMA on the other;
+        # meanwhile only the USART's own buffer (about 3 bytes) holds incoming bytes,
+        # and a late interrupt loses the rest. With no flow control on this dongle,
+        # bytes of the host's Spinel frames were lost. Larger buffers mean eight times
+        # fewer such hand-overs. The ring buffer must stay the size of the DMA buffers
+        # (the code relies on their offsets matching), and lastCount must hold 1024.
+        run: |
+          patched=0
+          for sdk in /*_sdk_*; do
+            f="$sdk/protocol/openthread/platform-abstraction/efr32/uartdrv_uart.c"
+            [ -f "$f" ] || continue
+            grep -q '^    kReceiveFifoSize = 128,$' "$f"
+            grep -q '^#define RECEIVE_BUFFER_SIZE 128$' "$f"
+            grep -q '^static uint8_t       lastCount    = 0;$' "$f"
+            sed -i \
+              -e 's/^    kReceiveFifoSize = 128,$/    kReceiveFifoSize = 1024,/' \
+              -e 's/^#define RECEIVE_BUFFER_SIZE 128$/#define RECEIVE_BUFFER_SIZE 1024/' \
+              -e 's/^static uint8_t       lastCount    = 0;$/static uint16_t      lastCount    = 0;/' \
+              "$f"
+            grep -n 'kReceiveFifoSize = \|^#define RECEIVE_BUFFER_SIZE\|lastCount    = 0' "$f"
+            patched=$((patched + 1))
+          done
+          echo "patched $patched SDK(s)"
+          [ "$patched" -ge 1 ]
+
       - name: Build firmware
         id: build-firmware
         run: |
