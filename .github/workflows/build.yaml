@@ -167,6 +167,20 @@ jobs:
           echo "patched $patched SDK(s)"
           [ "$patched" -ge 1 ]
 
+      - name: Patch UARTDRV to restart the receive DMA before the callback
+        # ReceiveDmaComplete() runs the completed buffer's callback, then starts the
+        # DMA on the next buffer; patches/uartdrv_rx_dma_first.py swaps the two.
+        run: |
+          patched=0
+          for sdk in /*_sdk_*; do
+            f="$sdk/platform/emdrv/uartdrv/src/uartdrv.c"
+            [ -f "$f" ] || continue
+            python3 patches/uartdrv_rx_dma_first.py "$f"
+            patched=$((patched + 1))
+          done
+          echo "patched $patched SDK(s)"
+          [ "$patched" -ge 1 ]
+
       - name: Build firmware
         id: build-firmware
         run: |
