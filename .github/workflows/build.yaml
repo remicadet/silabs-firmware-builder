@@ -140,6 +140,21 @@ jobs:
             done
           done
 
+      - name: Add receive-loss counters to the OpenThread UART layer
+        # Diagnostic build: every 10 s the RCP writes "uartdbg ..." to the Spinel
+        # debug stream (interrupt reads that took a byte, overflows, ring overruns,
+        # DMA completions); see patches/uart_counters.py. Buffers left at 128 bytes.
+        run: |
+          patched=0
+          for sdk in /*_sdk_*; do
+            f="$sdk/protocol/openthread/platform-abstraction/efr32/uartdrv_uart.c"
+            [ -f "$f" ] || continue
+            python3 patches/uart_counters.py "$f"
+            patched=$((patched + 1))
+          done
+          echo "patched $patched SDK(s)"
+          [ "$patched" -ge 1 ]
+
       - name: Build firmware
         id: build-firmware
         run: |
